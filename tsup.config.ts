@@ -16,7 +16,7 @@ export default defineConfig({
 		"@ai-sdk/openai",
 		"@ai-sdk/anthropic",
 		"@ai-sdk/google",
-		"@modelcontextprotocol/sdk",
+		"@modelcontextprotocol/client",
 		"better-sqlite3",
 		"zod",
 		"env-paths",

@@ -1,5 +1,5 @@
 import { createMCPClient, type MCPClient } from "@ai-sdk/mcp";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { logger } from "../lib/logger.js";
@@ -81,6 +81,10 @@ export async function createFibxMcpClient(
 		await mkdir(join(env.APPDATA, "npm"), { recursive: true });
 	}
 
+	// Not the transport in @ai-sdk/mcp/mcp-stdio: its close() only sends SIGTERM,
+	// on which fibx stops at once, even between signing a transaction and sending
+	// it. This one ends fibx's input, lets it finish the step it is in, and kills
+	// it only if it is still there after that.
 	const transport = new StdioClientTransport({ command, args, env });
 
 	const client = await createMCPClient({ transport });
