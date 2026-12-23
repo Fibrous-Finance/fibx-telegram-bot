@@ -1,5 +1,5 @@
 # Build stage
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 RUN corepack enable && corepack prepare pnpm@10 --activate
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
@@ -9,7 +9,7 @@ COPY src/ src/
 RUN pnpm build && pnpm prune --prod
 
 # Production stage
-FROM node:20-alpine
+FROM node:24-alpine
 RUN apk add --no-cache dumb-init
 WORKDIR /app
 COPY --from=builder /app/node_modules ./node_modules
