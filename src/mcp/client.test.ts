@@ -8,11 +8,12 @@ import { writeSessionFile } from "../auth/fibx-auth.js";
 
 /**
  * Stands in for fibx on the platform it is given: it finds its config with
- * env-paths, as fibx does, and answers the MCP handshake with what it found.
+ * env-paths, as fibx does, and answers the MCP handshake with what it found. At
+ * the end of its input it has something to finish, as fibx may.
  */
 const CHILD = `
 	import { createInterface } from "node:readline";
-	import { readFile } from "node:fs/promises";
+	import { readFile, writeFile } from "node:fs/promises";
 	import { join } from "node:path";
 	import envPaths from "env-paths";
 	Object.defineProperty(process, "platform", { value: process.argv[1] });
@@ -25,7 +26,7 @@ const CHILD = `
 		const { protocolVersion } = params;
 		const serverInfo = { name: "child", version: report };
 		console.log(JSON.stringify({ jsonrpc: "2.0", id, result: { protocolVersion, capabilities: {}, serverInfo } }));
-	});
+	}).on("close", () => writeFile(join(process.env.HOME, "finished"), ""));
 `;
 
 interface Report {
@@ -122,6 +123,13 @@ describe("the fibx process of a user", () => {
 
 		expect(Object.values(env).join()).not.toContain("secret-");
 		expect(env).toMatchObject({ ...needed, PATH: process.env.PATH });
+	});
+
+	// Killed instead, it could stop between signing a transaction and sending it.
+	it("finishes what it is doing before its session is closed", async () => {
+		await startChild(process.platform, userHome);
+
+		expect(existsSync(join(userHome, "finished"))).toBe(true);
 	});
 
 	it("signs with the server the bot logs in to", async () => {

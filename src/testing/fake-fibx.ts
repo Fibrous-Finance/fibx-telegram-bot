@@ -1,8 +1,6 @@
 import { createMCPClient, type MCPClient } from "@ai-sdk/mcp";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { z } from "zod";
+import { InMemoryTransport, McpServer, type CallToolResult } from "@modelcontextprotocol/server";
+import { z } from "zod";
 
 export interface FakeFibx {
 	client: MCPClient;
@@ -18,8 +16,8 @@ export async function fakeFibx(
 ): Promise<FakeFibx> {
 	const calls: FakeFibx["calls"] = [];
 	const server = new McpServer({ name: "fibx", version: "0.0.0" });
-	for (const [name, inputSchema] of Object.entries(tools)) {
-		server.registerTool(name, { inputSchema }, (args: unknown) => {
+	for (const [name, shape] of Object.entries(tools)) {
+		server.registerTool(name, { inputSchema: z.object(shape) }, (args) => {
 			calls.push({ name, args });
 			return answer(name);
 		});
