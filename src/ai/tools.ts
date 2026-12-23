@@ -74,7 +74,7 @@ function createGate(askUser: AskUser) {
 		name: TransactionTool,
 		tool: McpTool,
 		input: unknown,
-		options: ToolExecutionOptions
+		options: ToolExecutionOptions | undefined
 	): Promise<McpResult> {
 		// A copy, so nothing that still holds `input` can change what was agreed to.
 		const args = parseTransaction(name, input);

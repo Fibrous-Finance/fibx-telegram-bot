@@ -194,7 +194,7 @@ modes serve `GET /health` on `PORT` for container probes.
 
 ## Requirements
 
-- Node.js 20.17+, 22.13+ or 24+
+- Node.js 22.13+ or 24+
 - Telegram bot token from [@BotFather](https://t.me/BotFather)
 - API key from OpenAI, Anthropic, or Google
 
