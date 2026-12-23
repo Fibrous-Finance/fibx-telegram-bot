@@ -3,6 +3,8 @@ import { message } from "telegraf/filters";
 import { type BotContext } from "./middleware/session.js";
 import { sessionMiddleware } from "./middleware/session.js";
 import { rateLimitMiddleware } from "./middleware/rate-limit.js";
+import { MessageQueue } from "./middleware/queue.js";
+import { Confirmations } from "./confirmations.js";
 import { type SessionStore } from "../session/store.js";
 import { type McpProcessPool } from "../mcp/pool.js";
 import { type Config } from "../lib/config.js";
@@ -26,10 +28,31 @@ export function createBot(
 	mcpPool: McpProcessPool
 ): Telegraf<BotContext> {
 	const bot = new Telegraf<BotContext>(config.telegramBotToken);
+	const queue = new MessageQueue();
+	const confirmations = new Confirmations();
+
+	const reportError = (err: unknown, ctx: BotContext) => {
+		logger.error("Unhandled bot error", {
+			error: err instanceof Error ? err.message : String(err),
+			updateType: ctx.updateType,
+		});
+	};
 
 	// ── Middleware ──
-	bot.use(sessionMiddleware(store));
 	bot.use(rateLimitMiddleware(config.rateLimitPerMinute));
+
+	// A user's messages are handled one after another, and in the background.
+	// Telegraf fetches no further updates until its handlers have returned, so a
+	// turn that waits for a button would keep the press of it from arriving.
+	bot.on("message", (ctx, next) => {
+		confirmations.withdraw(ctx.from.id, ctx.chat.id);
+		void queue.enqueue(ctx.from.id.toString(), () =>
+			next().catch((err: unknown) => reportError(err, ctx))
+		);
+	});
+
+	// After the queue, so a message finds the history the one before it left.
+	bot.use(sessionMiddleware(store));
 
 	// ── Commands ──
 	const setupHandlers = createSetupHandlers(config);
@@ -47,11 +70,11 @@ export function createBot(
 	bot.command("alert", alertCommand);
 
 	// ── Callback queries (inline keyboard) ──
-	const callbackHandler = createCallbackHandler(config, mcpPool);
+	const callbackHandler = createCallbackHandler(config, mcpPool, confirmations);
 	bot.on("callback_query", callbackHandler);
 
 	// ── Text messages ──
-	const messageHandler = createMessageHandler(config, mcpPool);
+	const messageHandler = createMessageHandler(config, mcpPool, confirmations);
 
 	bot.on(message("text"), async (ctx) => {
 		const userId = ctx.from.id.toString();
@@ -83,12 +106,7 @@ export function createBot(
 	});
 
 	// ── Error handler ──
-	bot.catch((err, ctx) => {
-		logger.error("Unhandled bot error", {
-			error: err instanceof Error ? err.message : String(err),
-			updateType: ctx.updateType,
-		});
-	});
+	bot.catch(reportError);
 
 	return bot;
 }

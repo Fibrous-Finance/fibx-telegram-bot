@@ -2,6 +2,7 @@ import { generateText, stepCountIs, type ModelMessage } from "ai";
 import { type MCPClient } from "@ai-sdk/mcp";
 import { createModel } from "./providers.js";
 import { getSystemPrompt } from "./system-prompt.js";
+import { failureText, offerTools, type AskUser } from "./tools.js";
 import { PROVIDER_LABELS, type Provider } from "../session/types.js";
 import { logger } from "../lib/logger.js";
 
@@ -10,6 +11,8 @@ export interface AiRouterInput {
 	apiKey: string;
 	modelName: string;
 	mcpClient: MCPClient;
+	/** Puts a transaction to the user, and resolves with their answer. */
+	askUser: AskUser;
 	history: ModelMessage[];
 	userMessage: string;
 	maxHistory: number;
@@ -39,7 +42,8 @@ export function trimHistory(history: ModelMessage[], maxHistory: number): ModelM
 }
 
 export async function routeMessage(input: AiRouterInput): Promise<AiRouterResult> {
-	const { provider, apiKey, modelName, mcpClient, history, userMessage, maxHistory } = input;
+	const { provider, apiKey, modelName, mcpClient, askUser, history, userMessage, maxHistory } =
+		input;
 
 	const trimmed = trimHistory(history, maxHistory);
 
@@ -47,11 +51,17 @@ export async function routeMessage(input: AiRouterInput): Promise<AiRouterResult
 
 	const label = PROVIDER_LABELS[provider] ?? provider;
 
+	// For when the provider fails halfway: a transaction may have gone out by
+	// then, and a model or a user who does not know would send it again.
+	let finished: ModelMessage[] = [];
+	let confirmed = false;
+
 	try {
-		// Telegram renders no MCP Apps UI. open_fibx exists for hosts that do;
-		// here it would only hand the model a snapshot the headless tools
-		// already give, so it stays off the menu.
-		const { open_fibx: _openFibx, ...tools } = await mcpClient.tools();
+		const tools = offerTools(await mcpClient.tools(), async (request) => {
+			const decision = await askUser(request);
+			if (decision === "approved") confirmed = true;
+			return decision;
+		});
 		const model = createModel(provider, apiKey, modelName);
 
 		const result = await generateText({
@@ -61,7 +71,8 @@ export async function routeMessage(input: AiRouterInput): Promise<AiRouterResult
 			tools,
 			stopWhen: stepCountIs(10),
 
-			onStepFinish({ stepNumber, finishReason, usage }) {
+			onStepFinish({ stepNumber, finishReason, usage, response }) {
+				finished = response.messages;
 				logger.debug("AI step completed", {
 					step: stepNumber,
 					reason: finishReason,
@@ -69,10 +80,11 @@ export async function routeMessage(input: AiRouterInput): Promise<AiRouterResult
 				});
 			},
 
-			experimental_onToolCallFinish({ toolCall, durationMs }) {
+			experimental_onToolCallFinish({ toolCall, durationMs, success, output }) {
 				logger.debug("Tool call completed", {
 					toolName: toolCall.toolName,
 					durationMs,
+					failed: !success || failureText(output) !== null,
 				});
 			},
 		});
@@ -186,9 +198,14 @@ export async function routeMessage(input: AiRouterInput): Promise<AiRouterResult
 			userMessage_ = `${label} request failed. Try again or use /model to switch models.`;
 		}
 
+		if (confirmed) {
+			userMessage_ +=
+				"\n\nThe transaction you confirmed was already under way. Ask me what became of it before you repeat it.";
+		}
+
 		return {
 			reply: userMessage_,
-			updatedHistory: [...trimmed, { role: "user", content: userMessage }],
+			updatedHistory: [...trimmed, { role: "user", content: userMessage }, ...finished],
 		};
 	}
 }

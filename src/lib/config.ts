@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+/**
+ * The fibx release the bot runs, and the only place to change it. Exact, never
+ * a tag: fibx signs with the user's session, so a new release reaches users
+ * when someone has tried it with the bot, not when it is published.
+ *
+ * With a newer one, check the tools and arguments listed in src/ai/.
+ */
+const FIBX_VERSION = "0.10.2";
+
 const configSchema = z.object({
 	telegramBotToken: z.string().min(1, "TELEGRAM_BOT_TOKEN is required"),
 	encryptionSecret: z
@@ -10,7 +19,7 @@ const configSchema = z.object({
 		),
 	fibxServerUrl: z.string().url("FIBX_SERVER_URL must be a valid URL"),
 	mcpCommand: z.string().default("npx"),
-	mcpArgs: z.array(z.string()).default(["-y", "fibx@latest", "mcp-start"]),
+	mcpArgs: z.array(z.string()),
 	logLevel: z.enum(["debug", "info", "warn", "error"]).default("info"),
 	maxHistory: z.number().int().positive().default(20),
 	rateLimitPerMinute: z.number().int().positive().default(30),
@@ -31,7 +40,7 @@ export function loadConfig(): Config {
 		mcpCommand: process.env.FIBX_MCP_COMMAND ?? "npx",
 		mcpArgs: process.env.FIBX_MCP_ARGS
 			? process.env.FIBX_MCP_ARGS.split(",")
-			: ["-y", "fibx@latest", "mcp-start"],
+			: ["-y", `fibx@${FIBX_VERSION}`, "mcp-start"],
 		logLevel: process.env.LOG_LEVEL ?? "info",
 		maxHistory: process.env.MAX_HISTORY ? Number(process.env.MAX_HISTORY) : 20,
 		rateLimitPerMinute: process.env.RATE_LIMIT_PER_MINUTE

@@ -7,9 +7,14 @@ import { handleModelSwitch } from "../commands/model.js";
 import { helpCommand } from "../commands/help.js";
 import { aboutCommand } from "../commands/about.js";
 import { type Provider } from "../../session/types.js";
+import { CONFIRM_PREFIX, type Confirmations } from "../confirmations.js";
 import { logger } from "../../lib/logger.js";
 
-export function createCallbackHandler(config: Config, mcpPool: McpProcessPool) {
+export function createCallbackHandler(
+	config: Config,
+	mcpPool: McpProcessPool,
+	confirmations: Confirmations
+) {
 	const setupHandlers = createSetupHandlers(config);
 	const authHandlers = createAuthHandlers(config, mcpPool);
 
@@ -17,6 +22,11 @@ export function createCallbackHandler(config: Config, mcpPool: McpProcessPool) {
 		const data =
 			ctx.callbackQuery && "data" in ctx.callbackQuery ? ctx.callbackQuery.data : null;
 		if (!data) return;
+
+		if (data.startsWith(CONFIRM_PREFIX)) {
+			await confirmations.press(ctx, data);
+			return;
+		}
 
 		await ctx.answerCbQuery();
 

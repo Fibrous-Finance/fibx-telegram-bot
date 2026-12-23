@@ -1,5 +1,17 @@
 const TELEGRAM_MAX_LENGTH = 4096;
 
+/**
+ * A number with a dot as its decimal point and nothing else, as fibx takes
+ * them. A comma is a decimal point in half the world and a thousands separator
+ * in the other half, so "1,5" cannot be read safely as either.
+ */
+export const PLAIN_DECIMAL = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+/** Text for a message sent with parse_mode "HTML". */
+export function escapeHtml(text: string): string {
+	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
 /** Convert standard Markdown (AI output) to Telegram-compatible format */
 export function sanitizeForTelegram(text: string): string {
 	return (

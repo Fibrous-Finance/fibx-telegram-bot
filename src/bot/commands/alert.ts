@@ -1,6 +1,6 @@
 import type { BotContext } from "../middleware/session.js";
 import { fetchTokens, isSupportedChain, SUPPORTED_CHAINS } from "../../alerts/price-feed.js";
-import { formatUsd } from "../../lib/format.js";
+import { formatUsd, PLAIN_DECIMAL } from "../../lib/format.js";
 import { logger } from "../../lib/logger.js";
 
 const MAX_ALERTS_PER_USER = 10;
@@ -35,9 +35,10 @@ export function parseAlertArgs(args: string[]): ParsedAlertArgs | string {
 		return `Direction must be "above" or "below", got "${directionRaw}".`;
 	}
 
-	const targetPrice = Number(priceRaw.replace(/[$,]/g, ""));
+	const price = priceRaw.replace(/^\$/, "");
+	const targetPrice = PLAIN_DECIMAL.test(price) ? Number(price) : NaN;
 	if (!Number.isFinite(targetPrice) || targetPrice <= 0) {
-		return `"${priceRaw}" is not a valid price.`;
+		return `"${priceRaw}" is not a valid price. Write it with a dot and no commas, like 1.5 or 4000.`;
 	}
 
 	const chain = (chainRaw ?? "base").toLowerCase();

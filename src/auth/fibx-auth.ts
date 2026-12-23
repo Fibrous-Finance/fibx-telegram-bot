@@ -50,8 +50,11 @@ export async function verifyOtp(
  *
  * Mirrors what `env-paths('fibx').config` returns on each platform:
  * - macOS: userHome/Library/Preferences/fibx-nodejs
- * - Windows: userHome/AppData/Roaming/fibx-nodejs/Config
- * - Linux:  userHome/.config/fibx  (via XDG_CONFIG_HOME set by MCP client)
+ * - Windows: userHome/AppData/Roaming/fibx-nodejs/Config  (via APPDATA)
+ * - Linux:  userHome/.config/fibx-nodejs  (via XDG_CONFIG_HOME)
+ *
+ * The MCP client points those variables here. "-nodejs" is env-paths' own
+ * suffix, on every platform.
  */
 function getFibxConfigDir(userHome: string): string {
 	if (process.platform === "darwin") {
@@ -60,8 +63,7 @@ function getFibxConfigDir(userHome: string): string {
 	if (process.platform === "win32") {
 		return join(userHome, "AppData", "Roaming", "fibx-nodejs", "Config");
 	}
-	// Linux: XDG_CONFIG_HOME is set to userHome/.config by the MCP client
-	return join(userHome, ".config", "fibx");
+	return join(userHome, ".config", "fibx-nodejs");
 }
 
 /**

@@ -7,6 +7,8 @@ import { logger } from "../lib/logger.js";
 interface PoolEntry {
 	client: MCPClient;
 	lastUsed: number;
+	/** Turns using the process right now. */
+	turns: number;
 }
 
 /**
@@ -15,7 +17,7 @@ interface PoolEntry {
  * - Spawns a new process when a user first sends a message
  * - Caches the process for subsequent messages
  * - Validates the cached client is still alive on each use
- * - Cleans up idle processes after a configurable timeout
+ * - Cleans up idle processes after a configurable timeout, never during a turn
  */
 export class McpProcessPool {
 	private pool = new Map<string, PoolEntry>();
@@ -25,6 +27,7 @@ export class McpProcessPool {
 	constructor(
 		private command: string,
 		private args: string[],
+		private serverUrl: string,
 		private idleTimeoutMs: number,
 		dataDir: string
 	) {
@@ -63,9 +66,14 @@ export class McpProcessPool {
 		await mkdir(userHome, { recursive: true });
 
 		try {
-			const client = await createFibxMcpClient(this.command, this.args, userHome);
+			const client = await createFibxMcpClient(
+				this.command,
+				this.args,
+				userHome,
+				this.serverUrl
+			);
 
-			this.pool.set(userId, { client, lastUsed: Date.now() });
+			this.pool.set(userId, { client, lastUsed: Date.now(), turns: 0 });
 			logger.info("MCP process spawned", { userId, poolSize: this.pool.size });
 
 			return client;
@@ -77,6 +85,25 @@ export class McpProcessPool {
 			throw new Error("Failed to connect to fibx service. Please try again.", {
 				cause: error,
 			});
+		}
+	}
+
+	/**
+	 * Run one turn against a user's process. However long the user takes to
+	 * confirm a transaction in it, the process is not idle until the turn is
+	 * over: killed under a transaction, it would leave its outcome unknown.
+	 */
+	async withClient<T>(userId: string, turn: (client: MCPClient) => Promise<T>): Promise<T> {
+		const client = await this.getClient(userId);
+		const entry = this.pool.get(userId);
+		if (entry) entry.turns++;
+		try {
+			return await turn(client);
+		} finally {
+			if (entry) {
+				entry.turns--;
+				entry.lastUsed = Date.now();
+			}
 		}
 	}
 
@@ -140,7 +167,7 @@ export class McpProcessPool {
 		const toRemove: string[] = [];
 
 		for (const [userId, entry] of this.pool) {
-			if (now - entry.lastUsed > this.idleTimeoutMs) {
+			if (entry.turns === 0 && now - entry.lastUsed > this.idleTimeoutMs) {
 				toRemove.push(userId);
 			}
 		}
