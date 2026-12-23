@@ -7,7 +7,7 @@ import { z } from "zod";
  *
  * With a newer one, check the tools and arguments listed in src/ai/.
  */
-const FIBX_VERSION = "0.10.2";
+const FIBX_VERSION = "0.11.0";
 
 const configSchema = z.object({
 	telegramBotToken: z.string().min(1, "TELEGRAM_BOT_TOKEN is required"),

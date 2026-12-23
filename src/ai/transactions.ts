@@ -42,6 +42,7 @@ const TRANSACTIONS = {
 			slippage: z.number().default(0.5),
 			min_received: amount.optional(),
 			max_price_impact: z.number().optional(),
+			wallet: address.optional(),
 			simulate,
 		}),
 	},
@@ -96,6 +97,7 @@ const LABELS: Record<Exclude<KeysOf<TransactionArgs>, "simulate">, string> = {
 	slippage: "Slippage",
 	min_received: "Minimum received",
 	max_price_impact: "Price impact allowed",
+	wallet: "Paid from",
 	accept_risk: "Liquidation risk accepted",
 };
 
