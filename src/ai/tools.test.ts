@@ -20,6 +20,7 @@ const SIGNING_TOOLS = {
 		slippage: z.number().default(0.5),
 		min_received: text.optional(),
 		max_price_impact: z.number().optional(),
+		wallet: text.optional(),
 		simulate,
 	},
 	send_tokens: { amount: text, recipient: text, token: text.optional(), chain, simulate },
@@ -95,6 +96,7 @@ describe("a transaction", () => {
 				slippage: 1,
 				min_received: "9.5",
 				max_price_impact: 30,
+				wallet: RECIPIENT,
 			},
 			shown: [
 				["Amount", "0.5 MON"],
@@ -104,6 +106,7 @@ describe("a transaction", () => {
 				["Slippage", "1%"],
 				["Minimum received", "9.5 USDC"],
 				["Price impact allowed", "30%"],
+				["Paid from", RECIPIENT],
 			],
 		},
 		{
@@ -284,6 +287,30 @@ describe("a transaction", () => {
 		await Promise.all(both);
 		expect(fibx.calls).toHaveLength(2);
 	});
+
+	// Without the sentence, the model would report the earlier transaction as the
+	// one the user has just confirmed.
+	it.each([
+		["went out", { txHash: "0xabc" }, false],
+		["may have", { success: false, code: "TX_UNCONFIRMED", error: "Unknown" }, true],
+	])(
+		"answered with an earlier one that %s keeps the sentence that says so",
+		async (_what, earlier, isError) => {
+			const handedOver = "Nothing was sent now. This is the answer to an earlier call.";
+			const fibx = await fakeFibx(SIGNING_TOOLS, () => ({
+				isError,
+				content: [{ type: "text", text: handedOver }, ...jsonResult(earlier).content],
+			}));
+			const call = await callFrom(fibx, answering("approved"));
+
+			const answer = await call("send_tokens", send);
+
+			expect(answer.type).toBe(isError ? "error-text" : "content");
+			for (const part of [handedOver, ...Object.values(earlier)]) {
+				expect(JSON.stringify(answer)).toContain(String(part));
+			}
+		}
+	);
 
 	it("has an unknown outcome when fibx goes away during it", async () => {
 		const fibx = await fakeFibx(SIGNING_TOOLS, async () => {
