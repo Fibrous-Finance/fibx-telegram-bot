@@ -15,8 +15,7 @@ export async function aboutCommand(ctx: BotContext): Promise<void> {
 			"• DEX-aggregated swaps via Fibrous\n" +
 			"• Cross-chain portfolio with USD values\n" +
 			"• Native & ERC-20 token transfers\n" +
-			"• Aave V3 supply, borrow, repay, withdraw\n" +
-			"• Custom RPC configuration\n\n" +
+			"• Aave V3 supply, borrow, repay, withdraw\n\n" +
 			"This bot is a live example of what you can build with " +
 			"fibx's MCP server.",
 		{

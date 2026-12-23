@@ -20,16 +20,49 @@ const tempDirs: string[] = [];
 
 async function makePool(): Promise<{ pool: McpProcessPool; dataDir: string }> {
 	const dataDir = await mkdtemp(join(tmpdir(), "fibx-mcp-pool-"));
-	const pool = new McpProcessPool("fibx", ["mcp-start"], 300_000, dataDir);
+	const pool = new McpProcessPool(
+		"fibx",
+		["mcp-start"],
+		"https://fibx.example",
+		300_000,
+		dataDir
+	);
 	pools.push(pool);
 	tempDirs.push(dataDir);
 	return { pool, dataDir };
 }
 
 afterEach(async () => {
+	vi.useRealTimers();
 	await Promise.all(pools.splice(0).map((pool) => pool.shutdown()));
 	await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 	clientMocks.createFibxMcpClient.mockReset();
+});
+
+describe("McpProcessPool idle cleanup", () => {
+	it("spares a process for as long as a turn uses it", async () => {
+		vi.useFakeTimers();
+		const { pool } = await makePool();
+		const client = {
+			tools: vi.fn().mockResolvedValue({}),
+			close: vi.fn().mockResolvedValue(undefined),
+		} as unknown as MCPClient;
+		clientMocks.createFibxMcpClient.mockResolvedValueOnce(client);
+
+		let finishTurn!: () => void;
+		const turn = pool.withClient(
+			"42",
+			() => new Promise<void>((resolve) => (finishTurn = resolve))
+		);
+		await vi.waitFor(() => expect(pool.size).toBe(1));
+		await vi.advanceTimersByTimeAsync(30 * 60_000);
+		expect(client.close).not.toHaveBeenCalled();
+
+		finishTurn();
+		await turn;
+		await vi.advanceTimersByTimeAsync(7 * 60_000);
+		expect(client.close).toHaveBeenCalledOnce();
+	});
 });
 
 describe("McpProcessPool.deleteUserHome", () => {

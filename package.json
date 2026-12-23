@@ -16,7 +16,7 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"engines": {
-		"node": ">=18"
+		"node": "^20.17.0 || ^22.13.0 || >=24.0.0"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "^3.0.66",

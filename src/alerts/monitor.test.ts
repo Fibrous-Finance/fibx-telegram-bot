@@ -65,14 +65,23 @@ describe("parseAlertArgs", () => {
 		});
 	});
 
-	it("accepts an explicit chain and price formatting", () => {
-		expect(parseAlertArgs(["hype", "below", "$1,250.50", "hyperevm"])).toEqual({
+	it("accepts an explicit chain and a dollar sign", () => {
+		expect(parseAlertArgs(["hype", "below", "$1250.50", "hyperevm"])).toEqual({
 			symbol: "HYPE",
 			direction: "below",
 			targetPrice: 1250.5,
 			chain: "hyperevm",
 		});
 	});
+
+	// "1,5" was read as 15. A comma is a decimal point for some and a thousands
+	// separator for others, so no price with one is taken, as in fibx.
+	it.each(["1,5", "1,250.50", "$1,250", "1e3", "0x10", "$", ""])(
+		"refuses %j as a price rather than guess",
+		(price) => {
+			expect(parseAlertArgs(["eth", "above", price])).toMatch(/not a valid price/);
+		}
+	);
 
 	it("returns an error message for bad input", () => {
 		expect(typeof parseAlertArgs(["eth", "sideways", "4000"])).toBe("string");
